@@ -1,6 +1,50 @@
 #!/bin/sh
+# Generated immutable release installer. No Node, sudo, profile or service changes.
 set -eu
 umask 077
+# Shared by the native bootstraps and this standalone transport installer.
+download() {
+  download_url=$1; download_path=$2; download_bytes=$3
+  budget=$((download_bytes / 65536 + 120))
+  [ "$budget" -ge 600 ] || budget=600
+  [ "$budget" -le 7200 ] || budget=7200
+  budget=$((3 * budget))
+  deadline=$(($(date +%s) + budget))
+  hard_failures=0; slow_reconnects=0; patient=0
+  while [ "$hard_failures" -lt 3 ]; do
+    remaining=$((deadline - $(date +%s)))
+    [ "$remaining" -gt 0 ] || break
+    offset=0
+    [ ! -f "$download_path" ] || offset=$(wc -c < "$download_path" | tr -d ' ')
+    [ "$offset" -le "$download_bytes" ] || return 1
+    [ "$offset" -ne "$download_bytes" ] || return 0
+    floor=65536; window=15
+    if [ "$patient" -eq 1 ]; then floor=1; window=45; fi
+    status=0
+    code=$(curl --disable --fail --silent --location --http1.1 --max-redirs 5 --proto '=https' --proto-redir '=https' --connect-timeout 15 --speed-time "$window" --speed-limit "$floor" --max-time "$remaining" --max-filesize "$download_bytes" --continue-at - --write-out '%{http_code}' "$download_url" --output "$download_path") || status=$?
+    [ "$status" -ne 0 ] || return 0
+    # A full response to Range cannot be appended. Restart once without the floor.
+    if [ "$status" -eq 33 ] && [ "$code" = 200 ] && [ "$offset" -gt 0 ] && [ "$patient" -eq 0 ]; then
+      rm -f "$download_path"; patient=1; continue
+    fi
+    case "$status" in
+      28)
+        size=0
+        [ ! -f "$download_path" ] || size=$(wc -c < "$download_path" | tr -d ' ')
+        if [ "$size" -gt "$offset" ] && [ "$slow_reconnects" -lt 8 ]; then
+          slow_reconnects=$((slow_reconnects + 1))
+          [ "$slow_reconnects" -lt 8 ] || patient=1
+          continue
+        fi ;;
+      5|6|7|18|35|52|55|56) ;;
+      *) echo 'Release download refused' >&2; return 1 ;;
+    esac
+    hard_failures=$((hard_failures + 1))
+  done
+  echo 'Release download exhausted its time or retry budget' >&2
+  return 1
+}
+
 checksum() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d ' ' -f 1; else shasum -a 256 "$1" | cut -d ' ' -f 1; fi
 }
@@ -31,20 +75,20 @@ while [ "$#" -gt 0 ]; do
   case "$1" in --root) [ "$#" -ge 2 ] || exit 2; root=$2; shift 2 ;; *) echo 'Usage: install.sh [--root /absolute/path]' >&2; exit 2 ;; esac
 done
 case "$target" in
-  darwin-arm64) manager='symi-installer-darwin-arm64'; manager_bytes='9310786'; manager_sha='3c407f0bec1b479a2b4dd4e7413a189fe4f069fbf22928d65f0c39095030f444'; min_glibc='' ;;
-  linux-arm64) manager='symi-installer-linux-arm64'; manager_bytes='9060513'; manager_sha='aff73b3b170d8437eda112ba04037805c739d8d7b767e3a069c15e62221e8f93'; min_glibc='2.30' ;;
-  linux-x64) manager='symi-installer-linux-x64'; manager_bytes='9668152'; manager_sha='9c77526b9035a4091c2984dab3c95ac0c9aec22c85e545fe4e5d31d167410163'; min_glibc='2.32' ;;
+  darwin-arm64) manager='symi-installer-darwin-arm64'; manager_bytes='9311186'; manager_sha='d8111609aec9efd1b9995657c023b3f93d8038c3dedd5180d973102859c52344'; min_glibc='' ;;
+  linux-arm64) manager='symi-installer-linux-arm64'; manager_bytes='9062390'; manager_sha='fe08baf7c33f8ed99baf6b37b116e45cb941b3812a98be45dba565e0fc40b6c8'; min_glibc='2.30' ;;
+  linux-x64) manager='symi-installer-linux-x64'; manager_bytes='9672773'; manager_sha='11e32cdce2dd18d79c54d93261245c740e2a7a9067cc9fa99dd29ebbc152d7f2'; min_glibc='2.32' ;;
   *) echo 'This release has no qualified Symi payload for this platform' >&2; exit 1 ;;
 esac
 if [ -n "$min_glibc" ]; then
   awk -v have="$glibc" -v need="$min_glibc" 'BEGIN {split(have,a,"."); split(need,b,"."); if ((a[1]+0)<(b[1]+0)||((a[1]+0)==(b[1]+0)&&(a[2]+0)<(b[2]+0))) exit 1}' || { echo "Symi requires glibc $min_glibc or newer" >&2; exit 1; }
 fi
-base='https://github.com/jaysteelmind/symi-install/releases/download/v2026.12.88'
+base='https://github.com/jaysteelmind/symi-install/releases/download/v2026.12.89'
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/symi-install.XXXXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 trap 'exit 130' HUP INT TERM
 manager_path="$scratch/$manager"
-curl --disable --fail --silent --show-error --location --max-redirs 5 --proto '=https' --proto-redir '=https' --connect-timeout 15 --speed-time 45 --speed-limit 1 --max-filesize "$manager_bytes" "$base/$manager" --output "$manager_path"
+download "$base/$manager" "$manager_path" "$manager_bytes"
 [ "$(wc -c < "$manager_path" | tr -d ' ')" = "$manager_bytes" ] || { echo 'Installer size differs' >&2; exit 1; }
 [ "$(checksum "$manager_path")" = "$manager_sha" ] || { echo 'Installer checksum differs' >&2; exit 1; }
 chmod 700 "$manager_path"
@@ -53,4 +97,4 @@ operation=install
 if existing=$(command -v symi 2>/dev/null) && [ "$existing" != "$root/bin/symi" ]; then
   echo "Warning: PATH resolves symi to $existing instead of $root/bin/symi" >&2
 fi
-exec "$manager_path" "$operation" --root "$root" --base-url "$base" --expect-version '2026.12.88' --expect-channel 'candidate'
+exec "$manager_path" "$operation" --root "$root" --base-url "$base" --expect-version '2026.12.89' --expect-channel 'candidate'

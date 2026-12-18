@@ -1,6 +1,50 @@
 #!/bin/sh
+# Generated immutable release installer. No Node, sudo, profile or service changes.
 set -eu
 umask 077
+# Shared by the native bootstraps and this standalone transport installer.
+download() {
+  download_url=$1; download_path=$2; download_bytes=$3
+  budget=$((download_bytes / 65536 + 120))
+  [ "$budget" -ge 600 ] || budget=600
+  [ "$budget" -le 7200 ] || budget=7200
+  budget=$((3 * budget))
+  deadline=$(($(date +%s) + budget))
+  hard_failures=0; slow_reconnects=0; patient=0
+  while [ "$hard_failures" -lt 3 ]; do
+    remaining=$((deadline - $(date +%s)))
+    [ "$remaining" -gt 0 ] || break
+    offset=0
+    [ ! -f "$download_path" ] || offset=$(wc -c < "$download_path" | tr -d ' ')
+    [ "$offset" -le "$download_bytes" ] || return 1
+    [ "$offset" -ne "$download_bytes" ] || return 0
+    floor=65536; window=15
+    if [ "$patient" -eq 1 ]; then floor=1; window=45; fi
+    status=0
+    code=$(curl --disable --fail --silent --location --http1.1 --max-redirs 5 --proto '=https' --proto-redir '=https' --connect-timeout 15 --speed-time "$window" --speed-limit "$floor" --max-time "$remaining" --max-filesize "$download_bytes" --continue-at - --write-out '%{http_code}' "$download_url" --output "$download_path") || status=$?
+    [ "$status" -ne 0 ] || return 0
+    # A full response to Range cannot be appended. Restart once without the floor.
+    if [ "$status" -eq 33 ] && [ "$code" = 200 ] && [ "$offset" -gt 0 ] && [ "$patient" -eq 0 ]; then
+      rm -f "$download_path"; patient=1; continue
+    fi
+    case "$status" in
+      28)
+        size=0
+        [ ! -f "$download_path" ] || size=$(wc -c < "$download_path" | tr -d ' ')
+        if [ "$size" -gt "$offset" ] && [ "$slow_reconnects" -lt 8 ]; then
+          slow_reconnects=$((slow_reconnects + 1))
+          [ "$slow_reconnects" -lt 8 ] || patient=1
+          continue
+        fi ;;
+      5|6|7|18|35|52|55|56) ;;
+      *) echo 'Release download refused' >&2; return 1 ;;
+    esac
+    hard_failures=$((hard_failures + 1))
+  done
+  echo 'Release download exhausted its time or retry budget' >&2
+  return 1
+}
+
 checksum() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d ' ' -f 1; else shasum -a 256 "$1" | cut -d ' ' -f 1; fi
 }
@@ -32,21 +76,17 @@ while [ "$#" -gt 0 ]; do
 done
 case "$prefix" in /*) ;; *) echo 'Install prefix must be absolute' >&2; exit 2 ;; esac
 case "$target" in
-  darwin-arm64) archive='symi-cli-2026.12.88-darwin-arm64.tar.gz'; archive_bytes='51923929'; archive_sha='87a7fa7a6b9bb770904723663da99604257d5c95e26116bb89c465ab9e8a90d2'; client_manifest='c0d15928077e6c5387f59930a91fd133bc35a006e6b595ba1e1dc204e0b027c8' ;;
-  linux-arm64) archive='symi-cli-2026.12.88-linux-arm64.tar.gz'; archive_bytes='58694033'; archive_sha='dfc96f4e5c05a712cb293c31024a0f8127a5ac7863c8f97c2c4d30968b7c37a3'; client_manifest='f058bf5259e6020cf446944a266741f2b670cfd1d978699fba6bee229f1491f7' ;;
-  linux-x64) archive='symi-cli-2026.12.88-linux-x64.tar.gz'; archive_bytes='58841087'; archive_sha='b0b1e0e51d9941d66affb6c44df6e3ccac19298e5530e685e0c78de5da49f819'; client_manifest='9056d40c47dd76f91e12f438f3f84a9cdf2e4a56d9833335bae4b1baee1b9f38' ;;
+  darwin-arm64) archive='symi-cli-2026.12.89-darwin-arm64.tar.gz'; archive_bytes='51998419'; archive_sha='c8475cfc47c76817f8b76b7bbd31053182bbf73141e06eb31ccd14e24d34e2ef'; client_manifest='a13a00668b6a0d9b0c4996ac6606100fa3c76220cdde7d41ceab0a638c357ba5' ;;
+  linux-arm64) archive='symi-cli-2026.12.89-linux-arm64.tar.gz'; archive_bytes='58697257'; archive_sha='66805cb9d40d59e74fe49ca9e1a2cf0390649d7e3341b8c59c9a2ec8f4856c77'; client_manifest='734ad3d5fcc883e6a4707ca144f06d6858abe118f1aa930d82f6df8fb3f7cbae' ;;
+  linux-x64) archive='symi-cli-2026.12.89-linux-x64.tar.gz'; archive_bytes='58836501'; archive_sha='78f2c2e53cd1c6c147a21c71c9d5c4c1ec905c264228cbeeffedc9913f3fbb45'; client_manifest='540aafb93fa37cae8a0cc172b2c36acdeb59138cb92689b7d837224bb6802a04' ;;
   *) echo 'This release has no standalone client for this platform' >&2; exit 1 ;;
 esac
-base='https://github.com/jaysteelmind/symi-install/releases/download/v2026.12.88'
+base='https://github.com/jaysteelmind/symi-install/releases/download/v2026.12.89'
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/symi-cli-install.XXXXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 trap 'exit 130' HUP INT TERM
 download="$scratch/$archive"
-attempt=0
-until [ "$attempt" -ge 3 ]; do
-  attempt=$((attempt + 1))
-  curl --disable --fail --silent --show-error --location --max-redirs 5 --proto '=https' --proto-redir '=https' --connect-timeout 15 --speed-time 45 --speed-limit 1 --max-filesize "$archive_bytes" --continue-at - "$base/$archive" --output "$download" && break
-done
+download "$base/$archive" "$download" "$archive_bytes"
 [ -f "$download" ] && [ ! -L "$download" ] || { echo 'Client archive is unavailable' >&2; exit 1; }
 [ "$(wc -c < "$download" | tr -d ' ')" = "$archive_bytes" ] || { echo 'Client archive size differs' >&2; exit 1; }
 [ "$(checksum "$download")" = "$archive_sha" ] || { echo 'Client archive checksum differs' >&2; exit 1; }
