@@ -75,15 +75,15 @@ while [ "$#" -gt 0 ]; do
   case "$1" in --root) [ "$#" -ge 2 ] || exit 2; root=$2; shift 2 ;; *) echo 'Usage: install.sh [--root /absolute/path]' >&2; exit 2 ;; esac
 done
 case "$target" in
-  darwin-arm64) manager='symi-installer-darwin-arm64'; manager_bytes='9311186'; manager_sha='d8111609aec9efd1b9995657c023b3f93d8038c3dedd5180d973102859c52344'; min_glibc='' ;;
-  linux-arm64) manager='symi-installer-linux-arm64'; manager_bytes='9062390'; manager_sha='fe08baf7c33f8ed99baf6b37b116e45cb941b3812a98be45dba565e0fc40b6c8'; min_glibc='2.30' ;;
-  linux-x64) manager='symi-installer-linux-x64'; manager_bytes='9672773'; manager_sha='11e32cdce2dd18d79c54d93261245c740e2a7a9067cc9fa99dd29ebbc152d7f2'; min_glibc='2.32' ;;
+  darwin-arm64) manager='symi-installer-darwin-arm64'; manager_bytes='9311250'; manager_sha='7cdd2929b50fbb10e239340d4834475274e111d1f3a0a6579dfbdc88fab15d30'; min_glibc='' ;;
+  linux-arm64) manager='symi-installer-linux-arm64'; manager_bytes='9062364'; manager_sha='941239dd96ff4e738b136a3287df03a718f3ab3a21ff4f58b0399dcb36008e9e'; min_glibc='2.30' ;;
+  linux-x64) manager='symi-installer-linux-x64'; manager_bytes='9672915'; manager_sha='1524e6122efd4abdf18ddc138dda8c66c8fccb0afc8f02c2654380949b44071e'; min_glibc='2.32' ;;
   *) echo 'This release has no qualified Symi payload for this platform' >&2; exit 1 ;;
 esac
 if [ -n "$min_glibc" ]; then
   awk -v have="$glibc" -v need="$min_glibc" 'BEGIN {split(have,a,"."); split(need,b,"."); if ((a[1]+0)<(b[1]+0)||((a[1]+0)==(b[1]+0)&&(a[2]+0)<(b[2]+0))) exit 1}' || { echo "Symi requires glibc $min_glibc or newer" >&2; exit 1; }
 fi
-base='https://github.com/jaysteelmind/symi-install/releases/download/v2026.12.89'
+base='https://github.com/jaysteelmind/symi-install/releases/download/v2026.12.90'
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/symi-install.XXXXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 trap 'exit 130' HUP INT TERM
@@ -97,4 +97,9 @@ operation=install
 if existing=$(command -v symi 2>/dev/null) && [ "$existing" != "$root/bin/symi" ]; then
   echo "Warning: PATH resolves symi to $existing instead of $root/bin/symi" >&2
 fi
-exec "$manager_path" "$operation" --root "$root" --base-url "$base" --expect-version '2026.12.89' --expect-channel 'candidate'
+"$manager_path" "$operation" --root "$root" --base-url "$base" --expect-version '2026.12.90' --expect-channel 'candidate'
+printf 'Symi %s installed at %s/bin/symi\n' '2026.12.90' "$root"
+printf '%s\n' 'To use symi and symi upgrade in this terminal, run:'
+quoted_bin=$(printf '%s' "$root/bin" | sed "s/'/'\\\\''/g")
+printf 'export PATH=%s:"$PATH"\n' "'$quoted_bin'"
+printf '%s\n' 'Future updates: symi upgrade. Running Hosts are not restarted.'
