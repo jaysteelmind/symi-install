@@ -71,19 +71,25 @@ case "$target" in
     ;;
 esac
 root="${HOME:?HOME is required}/.local/share/symi/native"
+path_setup=auto
+[ "${SYMI_NO_MODIFY_PATH:-0}" != 1 ] || path_setup=none
 while [ "$#" -gt 0 ]; do
-  case "$1" in --root) [ "$#" -ge 2 ] || exit 2; root=$2; shift 2 ;; *) echo 'Usage: install.sh [--root /absolute/path]' >&2; exit 2 ;; esac
+  case "$1" in
+    --root) [ "$#" -ge 2 ] || exit 2; root=$2; path_setup=none; shift 2 ;;
+    --no-modify-path) path_setup=none; shift ;;
+    *) echo 'Usage: install.sh [--root /absolute/path] [--no-modify-path]' >&2; exit 2 ;;
+  esac
 done
 case "$target" in
-  darwin-arm64) manager='symi-installer-darwin-arm64'; manager_bytes='9311250'; manager_sha='7cdd2929b50fbb10e239340d4834475274e111d1f3a0a6579dfbdc88fab15d30'; min_glibc='' ;;
-  linux-arm64) manager='symi-installer-linux-arm64'; manager_bytes='9062364'; manager_sha='941239dd96ff4e738b136a3287df03a718f3ab3a21ff4f58b0399dcb36008e9e'; min_glibc='2.30' ;;
-  linux-x64) manager='symi-installer-linux-x64'; manager_bytes='9672915'; manager_sha='1524e6122efd4abdf18ddc138dda8c66c8fccb0afc8f02c2654380949b44071e'; min_glibc='2.32' ;;
+  darwin-arm64) manager='symi-installer-darwin-arm64'; manager_bytes='9346418'; manager_sha='4193c1957ff68d144249321fbf957bdcc4bb1436b8173339f187d26cacbf080c'; min_glibc='' ;;
+  linux-arm64) manager='symi-installer-linux-arm64'; manager_bytes='9139156'; manager_sha='e1a70d892a35f532de0389f9d91285d512574ad55300dd002b8df1c0049f10e0'; min_glibc='2.30' ;;
+  linux-x64) manager='symi-installer-linux-x64'; manager_bytes='9717595'; manager_sha='5121bc788e338f9d0884d5fa7fa54f25a34884699cdc5870f71d557f1023bb02'; min_glibc='2.32' ;;
   *) echo 'This release has no qualified Symi payload for this platform' >&2; exit 1 ;;
 esac
 if [ -n "$min_glibc" ]; then
   awk -v have="$glibc" -v need="$min_glibc" 'BEGIN {split(have,a,"."); split(need,b,"."); if ((a[1]+0)<(b[1]+0)||((a[1]+0)==(b[1]+0)&&(a[2]+0)<(b[2]+0))) exit 1}' || { echo "Symi requires glibc $min_glibc or newer" >&2; exit 1; }
 fi
-base='https://github.com/jaysteelmind/symi-install/releases/download/v2026.12.90'
+base='https://github.com/jaysteelmind/symi-install/releases/download/v2026.12.91'
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/symi-install.XXXXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 trap 'exit 130' HUP INT TERM
@@ -97,9 +103,11 @@ operation=install
 if existing=$(command -v symi 2>/dev/null) && [ "$existing" != "$root/bin/symi" ]; then
   echo "Warning: PATH resolves symi to $existing instead of $root/bin/symi" >&2
 fi
-"$manager_path" "$operation" --root "$root" --base-url "$base" --expect-version '2026.12.90' --expect-channel 'candidate'
-printf 'Symi %s installed at %s/bin/symi\n' '2026.12.90' "$root"
-printf '%s\n' 'To use symi and symi upgrade in this terminal, run:'
+"$manager_path" "$operation" --root "$root" --base-url "$base" --expect-version '2026.12.91' --expect-channel 'candidate' --path-setup "$path_setup"
+printf 'Symi %s installed at %s/bin/symi\n' '2026.12.91' "$root"
+if [ "$path_setup" = none ]; then
+printf '%s\n' 'Shell setup was disabled. To use this installation in this terminal, run:'
 quoted_bin=$(printf '%s' "$root/bin" | sed "s/'/'\\\\''/g")
 printf 'export PATH=%s:"$PATH"\n' "'$quoted_bin'"
-printf '%s\n' 'Future updates: symi upgrade. Running Hosts are not restarted.'
+fi
+printf '%s\n' 'Future updates: symi update. Running Hosts are not restarted.'
