@@ -89,7 +89,7 @@ esac
 if [ -n "$min_glibc" ]; then
   awk -v have="$glibc" -v need="$min_glibc" 'BEGIN {split(have,a,"."); split(need,b,"."); if ((a[1]+0)<(b[1]+0)||((a[1]+0)==(b[1]+0)&&(a[2]+0)<(b[2]+0))) exit 1}' || { echo "Symi requires glibc $min_glibc or newer" >&2; exit 1; }
 fi
-base='https://github.com/jaysteelmind/symi-install/releases/download/v2026.12.92'
+base='https://github.com/jaysteelmind/symi-install/releases/download/v2026.12.93'
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/symi-install.XXXXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 trap 'exit 130' HUP INT TERM
@@ -103,8 +103,8 @@ operation=install
 if existing=$(command -v symi 2>/dev/null) && [ "$existing" != "$root/bin/symi" ]; then
   echo "Warning: PATH resolves symi to $existing instead of $root/bin/symi" >&2
 fi
-"$manager_path" "$operation" --root "$root" --base-url "$base" --expect-version '2026.12.92' --expect-channel 'candidate' --path-setup "$path_setup"
-printf 'Symi %s installed at %s/bin/symi\n' '2026.12.92' "$root"
+"$manager_path" "$operation" --root "$root" --base-url "$base" --expect-version '2026.12.93' --expect-channel 'candidate' --path-setup "$path_setup"
+printf 'Symi %s installed at %s/bin/symi\n' '2026.12.93' "$root"
 if [ "$path_setup" = none ]; then
 printf '%s\n' 'Shell setup was disabled. To use this installation in this terminal, run:'
 quoted_bin=$(printf '%s' "$root/bin" | sed "s/'/'\\\\''/g")
