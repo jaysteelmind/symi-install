@@ -81,15 +81,15 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 case "$target" in
-  darwin-arm64) manager='symi-installer-darwin-arm64'; manager_bytes='9346514'; manager_sha='a0d2b3683d1e6c9b4c106aad0ac246864f0f9610c5ee36018d454ae5c687674f'; min_glibc='' ;;
-  linux-arm64) manager='symi-installer-linux-arm64'; manager_bytes='9139836'; manager_sha='2acbf6cc2fa341e6679aceca9b9c480c3e83dca3c4a29fb274e61bf450697771'; min_glibc='2.30' ;;
-  linux-x64) manager='symi-installer-linux-x64'; manager_bytes='9718747'; manager_sha='c0bad40002a0de27b1c87a7a0cf062d356bde91b4f7a17c1427b63b3de96d002'; min_glibc='2.32' ;;
+  darwin-arm64) manager='symi-installer-darwin-arm64'; manager_bytes='9382210'; manager_sha='fb9199c780c7d2e693ada17519ddf9c3c1ee8985bf5a6c8717c579bf8733f45e'; min_glibc='' ;;
+  linux-arm64) manager='symi-installer-linux-arm64'; manager_bytes='9329495'; manager_sha='db6432bcf7d276a10e978a575fc6383b8f5f2bedc35bda4bb864a590cc805e98'; min_glibc='2.30' ;;
+  linux-x64) manager='symi-installer-linux-x64'; manager_bytes='9944302'; manager_sha='4979cb057fcc2a3685bb1b3201d7e62af838e22b8bac9fc453ed78167f72467c'; min_glibc='2.32' ;;
   *) echo 'This release has no qualified Symi payload for this platform' >&2; exit 1 ;;
 esac
 if [ -n "$min_glibc" ]; then
   awk -v have="$glibc" -v need="$min_glibc" 'BEGIN {split(have,a,"."); split(need,b,"."); if ((a[1]+0)<(b[1]+0)||((a[1]+0)==(b[1]+0)&&(a[2]+0)<(b[2]+0))) exit 1}' || { echo "Symi requires glibc $min_glibc or newer" >&2; exit 1; }
 fi
-base='https://github.com/jaysteelmind/symi-install/releases/download/v2026.12.93'
+base='https://github.com/jaysteelmind/symi-install/releases/download/v2026.12.94'
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/symi-install.XXXXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 trap 'exit 130' HUP INT TERM
@@ -103,8 +103,8 @@ operation=install
 if existing=$(command -v symi 2>/dev/null) && [ "$existing" != "$root/bin/symi" ]; then
   echo "Warning: PATH resolves symi to $existing instead of $root/bin/symi" >&2
 fi
-"$manager_path" "$operation" --root "$root" --base-url "$base" --expect-version '2026.12.93' --expect-channel 'candidate' --path-setup "$path_setup"
-printf 'Symi %s installed at %s/bin/symi\n' '2026.12.93' "$root"
+"$manager_path" "$operation" --root "$root" --base-url "$base" --expect-version '2026.12.94' --expect-channel 'candidate' --migrate-service --path-setup "$path_setup"
+printf 'Symi %s installed at %s/bin/symi\n' '2026.12.94' "$root"
 if [ "$path_setup" = none ]; then
 printf '%s\n' 'Shell setup was disabled. To use this installation in this terminal, run:'
 quoted_bin=$(printf '%s' "$root/bin" | sed "s/'/'\\\\''/g")
