@@ -72,12 +72,16 @@ case "$target" in
 esac
 root="${HOME:?HOME is required}/.local/share/symi/native"
 path_setup=auto
+launch=auto
+[ "${SYMI_NO_LAUNCH:-0}" != 1 ] || launch=none
+[ -z "${CI:-}" ] || launch=none
 [ "${SYMI_NO_MODIFY_PATH:-0}" != 1 ] || path_setup=none
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --root) [ "$#" -ge 2 ] || exit 2; root=$2; path_setup=none; shift 2 ;;
     --no-modify-path) path_setup=none; shift ;;
-    *) echo 'Usage: install.sh [--root /absolute/path] [--no-modify-path]' >&2; exit 2 ;;
+    --no-launch) launch=none; shift ;;
+    *) echo 'Usage: install.sh [--root /absolute/path] [--no-modify-path] [--no-launch]' >&2; exit 2 ;;
   esac
 done
 case "$target" in
@@ -89,7 +93,7 @@ esac
 if [ -n "$min_glibc" ]; then
   awk -v have="$glibc" -v need="$min_glibc" 'BEGIN {split(have,a,"."); split(need,b,"."); if ((a[1]+0)<(b[1]+0)||((a[1]+0)==(b[1]+0)&&(a[2]+0)<(b[2]+0))) exit 1}' || { echo "Symi requires glibc $min_glibc or newer" >&2; exit 1; }
 fi
-base='https://github.com/jaysteelmind/symi-install/releases/download/v2026.12.98'
+base='https://github.com/jaysteelmind/symi-install/releases/download/v2026.12.99'
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/symi-install.XXXXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 trap 'exit 130' HUP INT TERM
@@ -103,11 +107,40 @@ operation=install
 if existing=$(command -v symi 2>/dev/null) && [ "$existing" != "$root/bin/symi" ]; then
   echo "Warning: PATH resolves symi to $existing instead of $root/bin/symi" >&2
 fi
-"$manager_path" "$operation" --root "$root" --base-url "$base" --expect-version '2026.12.98' --expect-channel 'candidate' --migrate-service --path-setup "$path_setup"
-printf 'Symi %s installed at %s/bin/symi\n' '2026.12.98' "$root"
+"$manager_path" "$operation" --root "$root" --base-url "$base" --expect-version '2026.12.99' --expect-channel 'candidate' --migrate-service --path-setup "$path_setup"
+printf 'Symi %s installed at %s/bin/symi\n' '2026.12.99' "$root"
 if [ "$path_setup" = none ]; then
 printf '%s\n' 'Shell setup was disabled. To use this installation in this terminal, run:'
 quoted_bin=$(printf '%s' "$root/bin" | sed "s/'/'\\\\''/g")
 printf 'export PATH=%s:"$PATH"; hash -r\n' "'$quoted_bin'"
 fi
 printf '%s\n' 'Future updates: symi update. Running Hosts are not restarted.'
+offer_launch() {
+  [ -t 3 ] || return 0
+  printf '\nStart Symi now? [y/N] ' >&3
+  answer=''
+  IFS= read -r answer <&3 || return 0
+  case "$answer" in
+    y|Y|yes|YES|Yes)
+      printf '\nStarting Symi. Your current terminal PATH is unchanged.\n' >&3
+      "$root/bin/symi" <&3 >&3 2>&3 3>&- || {
+        launch_status=$?
+        printf '\nSymi is installed, but the CLI exited with status %s.\n' "$launch_status" >&3
+      }
+      ;;
+  esac
+}
+if [ "$launch" = auto ] && [ "$path_setup" = auto ] && [ -t 1 ] && [ -t 2 ]; then
+  launch_terminal=/dev/tty
+  if [ "$system" = Darwin ]; then
+    # macOS CLI keyboard polling needs the actual controlling device, not /dev/tty.
+    launch_tty=$(/bin/ps -p "$$" -o tty= 2>/dev/null | tr -d ' ')
+    case "$launch_tty" in
+      tty[A-Za-z0-9]*) launch_terminal="/dev/$launch_tty" ;;
+      *) launch_terminal='' ;;
+    esac
+  fi
+  if [ -n "$launch_terminal" ] && [ -c "$launch_terminal" ] && ( : <> "$launch_terminal" ) 2>/dev/null; then
+    offer_launch 3<> "$launch_terminal"
+  fi
+fi

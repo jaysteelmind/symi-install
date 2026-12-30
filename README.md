@@ -6,11 +6,11 @@ Install Symi:
 curl -fsSL https://jaysteelmind.github.io/symi-install/install.sh | sh
 ```
 
-Then run `symi`. A Host with no usable model provider opens setup automatically. Use `/setup` to reopen it.
+After a successful default interactive install, answer yes to `Start Symi now? [y/N]` to launch the CLI immediately without reconnecting. Otherwise run `symi` after applying any printed activation instruction. Immediate launch does not change the current terminal PATH or directory permissions. CI, noninteractive installs, custom roots and path-setup opt-outs do not prompt; use --no-launch or SYMI_NO_LAUNCH=1 to suppress the offer explicitly. A Host with no usable model provider opens setup automatically. Use `/setup` to reopen it.
 
 This public repository distributes exact sealed Symi releases from a private source repository. The full product is verified by an Ed25519-signed manifest. The standalone remote-only client is a separate archive with its own bundled Node copy and is pinned by the reviewed bootstrap and public roster SHA-256; it is not verified by the Go manager. No receiving-machine Node, package manager, Git checkout, compiler or registry access is required.
 
-For macOS release 2026.12.98, curl-piped downloads are not quarantined. Browser-downloaded macOS artifacts are ad-hoc signed only and are not Apple-trusted: they are not Developer ID signed or notarized, and no Gatekeeper trust is claimed.
+For macOS release 2026.12.99, curl-piped downloads are not quarantined. Browser-downloaded macOS artifacts are ad-hoc signed only and are not Apple-trusted: they are not Developer ID signed or notarized, and no Gatekeeper trust is claimed.
 
 The optional Linux desktop integration requires system X11 libraries; a minimal headless installation does not qualify desktop control.
 
