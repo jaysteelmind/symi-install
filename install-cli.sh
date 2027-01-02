@@ -76,12 +76,12 @@ while [ "$#" -gt 0 ]; do
 done
 case "$prefix" in /*) ;; *) echo 'Install prefix must be absolute' >&2; exit 2 ;; esac
 case "$target" in
-  darwin-arm64) archive='symi-cli-2026.12.103-darwin-arm64.tar.gz'; archive_bytes='51944165'; archive_sha='fc2573a5d73656b7eb8bef9fb2eb8d700af0f698cd23521735c541d5a0018e08'; client_manifest='44705484ceb4fc176256b1fd7df57e0fbf7119a16230a5fe535b4bf385bddf8f' ;;
-  linux-arm64) archive='symi-cli-2026.12.103-linux-arm64.tar.gz'; archive_bytes='58705172'; archive_sha='efabc72cadf6e8103346f48ae77dd95862f6c53b20950fa557cf7b36b20e2eb9'; client_manifest='f8a8b3fb83f5e358149dc4431f51dbf92fd2baa83c48bd220d3c01b46e3ebc49' ;;
-  linux-x64) archive='symi-cli-2026.12.103-linux-x64.tar.gz'; archive_bytes='58855869'; archive_sha='18fe1ce0275780569104443797f4b728e3246eca9d1e01a87c089e66dded2ccd'; client_manifest='e407a3b25b9ddeca5ee7855e82b099f3051ca80a5f167635cb0f79e25ca13838' ;;
+  darwin-arm64) archive='symi-cli-2026.12.105-darwin-arm64.tar.gz'; archive_bytes='51948187'; archive_sha='8dde7dbc97c5c3dd22a1579705aa165ed41ecfaab50da68ced3714a28e470db4'; client_manifest='6c31eb606b364d7b7c4a5438e1ff9338abab26ba22ab1b496994e5c147f1e00f' ;;
+  linux-arm64) archive='symi-cli-2026.12.105-linux-arm64.tar.gz'; archive_bytes='58712032'; archive_sha='b550f199b1087b333b19728fe85a31748458c91203f134a139c91b60610b00d5'; client_manifest='e2df7bc1883293114a4461dd0b3f21c80d2338feebe501dfcbda8e38e16c77d5' ;;
+  linux-x64) archive='symi-cli-2026.12.105-linux-x64.tar.gz'; archive_bytes='58861218'; archive_sha='4a35ffa4b327a95e840b254cc9a9cddf940c83eb337a89766a72fb5416e3f43e'; client_manifest='206b6a690bc4a7cc58c9627ebe34d1f995eba14dabd14209b13e0ea89c0b9797' ;;
   *) echo 'This release has no standalone client for this platform' >&2; exit 1 ;;
 esac
-base='https://github.com/jaysteelmind/symi-install/releases/download/v2026.12.103'
+base='https://github.com/jaysteelmind/symi-install/releases/download/v2026.12.105'
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/symi-cli-install.XXXXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 trap 'exit 130' HUP INT TERM
